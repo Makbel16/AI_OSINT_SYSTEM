@@ -155,7 +155,7 @@ const SearchBar = ({
           <IconButton 
             sx={{ p: '10px' }} 
             onClick={() => setShowAdvanced(!showAdvanced)}
-            color={showAdvanced ? 'primary' : 'default'}
+            color={showAdvanced ? 'primary' : 'inherit'}
           >
             <TuneIcon />
           </IconButton>

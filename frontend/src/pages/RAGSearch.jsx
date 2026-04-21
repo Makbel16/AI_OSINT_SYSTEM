@@ -38,9 +38,12 @@ import { searchAPI } from '../api/endpoints';
 import SearchBar from '../components/Search/SearchBar';
 import FilterPanel from '../components/Search/FilterPanel';
 import NewsCard from '../components/Cards/NewsCard';
+import toast from 'react-hot-toast';
+import { useLocation } from 'react-router-dom';
 
 const RAGSearch = () => {
   const { darkMode } = useTheme();
+  const location = useLocation();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [selectedResult, setSelectedResult] = useState(null);
@@ -62,6 +65,44 @@ const RAGSearch = () => {
     'Technology innovations',
     'Global politics'
   ]);
+
+  // Sync search mode with URL route
+  useEffect(() => {
+    if (location.pathname === '/search/generate') {
+      setSearchMode('contextual');
+    } else {
+      // For /search and /search/similar, default to semantic/hybrid controlled by switches
+      setSearchMode('semantic');
+    }
+    // Reset selected result when route changes
+    setSelectedResult(null);
+  }, [location.pathname]);
+
+  // Fetch search stats to check if index is populated
+  const { data: searchStats, refetch: refetchStats } = useQuery(
+    'searchStats',
+    () => searchAPI.getStats().then(res => res.data || res),
+    {
+      staleTime: 5 * 60 * 1000, // 5 minutes
+    }
+  );
+
+  // Refresh index mutation
+  const refreshIndexMutation = useMutation(
+    (limit) => searchAPI.refreshIndex(limit),
+    {
+      onSuccess: (data) => {
+        toast.success('Search index refresh started. This may take a few moments...');
+        // Refetch stats after a delay to see updated index size
+        setTimeout(() => {
+          refetchStats();
+        }, 2000);
+      },
+      onError: (error) => {
+        toast.error('Failed to refresh index: ' + (error.response?.data?.detail || error.message));
+      }
+    }
+  );
 
   // Search mutation
   const searchMutation = useMutation(
@@ -155,9 +196,51 @@ const RAGSearch = () => {
   return (
     <Box sx={{ flexGrow: 1 }}>
       {/* Header */}
-      <Typography variant="h4" component="h1" gutterBottom>
-        RAG Semantic Search
-      </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Typography variant="h4" component="h1">
+          RAG Semantic Search
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          {searchStats && (
+            <Typography variant="caption" color="text.secondary">
+              Index: {searchStats.retriever?.index_size || 0} documents
+            </Typography>
+          )}
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => refreshIndexMutation.mutate(1000)}
+            disabled={refreshIndexMutation.isLoading}
+          >
+            {refreshIndexMutation.isLoading ? 'Refreshing...' : 'Refresh Index'}
+          </Button>
+        </Box>
+      </Box>
+
+      {/* Index Status Alert */}
+      {searchStats && (searchStats.retriever?.index_size || 0) === 0 && (
+        <Alert severity="warning" sx={{ mb: 3 }}>
+          <Typography variant="body2" gutterBottom>
+            <strong>Search index is empty.</strong> No articles have been indexed yet.
+          </Typography>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            To use semantic search:
+          </Typography>
+          <Box component="ul" sx={{ pl: 3, mb: 1 }}>
+            <li>Collect news articles from the News Feed page</li>
+            <li>Click "Refresh Index" above to build the search index from existing articles</li>
+          </Box>
+          <Button
+            variant="contained"
+            size="small"
+            onClick={() => refreshIndexMutation.mutate(1000)}
+            disabled={refreshIndexMutation.isLoading}
+            sx={{ mt: 1 }}
+          >
+            {refreshIndexMutation.isLoading ? 'Building Index...' : 'Build Search Index Now'}
+          </Button>
+        </Alert>
+      )}
 
       {/* Search Mode Selector */}
       <Paper sx={{ p: 2, mb: 3, bgcolor: darkMode ? '#1e1e1e' : '#fff' }}>
@@ -334,9 +417,27 @@ const RAGSearch = () => {
               </Grid>
             ) : (
               !searchMutation.isLoading && query && (
-                <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
-                  No results found for "{query}"
-                </Typography>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
+                  <Typography color="text.secondary" gutterBottom>
+                    No results found for "{query}"
+                  </Typography>
+                  {(searchStats?.retriever?.index_size || 0) === 0 && (
+                    <Alert severity="info" sx={{ mt: 2, maxWidth: 600, mx: 'auto' }}>
+                      <Typography variant="body2" gutterBottom>
+                        The search index appears to be empty. Try refreshing the index or collecting some news articles first.
+                      </Typography>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => refreshIndexMutation.mutate(1000)}
+                        disabled={refreshIndexMutation.isLoading}
+                        sx={{ mt: 1 }}
+                      >
+                        Refresh Index
+                      </Button>
+                    </Alert>
+                  )}
+                </Box>
               )
             )}
 
@@ -349,7 +450,7 @@ const RAGSearch = () => {
         </Grid>
 
         {/* Context/Answer Panel */}
-        {searchMode === 'contextual' && selectedResult && (
+        {searchMode === 'contextual' && (
           <Grid item xs={12} md={6}>
             <Paper sx={{ p: 3, bgcolor: darkMode ? '#1e1e1e' : '#fff' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -357,7 +458,7 @@ const RAGSearch = () => {
                   {answerMutation.data ? 'Generated Answer' : 'Context Preview'}
                 </Typography>
                 <Tooltip title="Copy to clipboard">
-                  <IconButton onClick={handleCopyContext} size="small">
+                  <IconButton onClick={handleCopyContext} size="small" disabled={!selectedResult && !answerMutation.data}>
                     <CopyIcon />
                   </IconButton>
                 </Tooltip>
@@ -365,50 +466,61 @@ const RAGSearch = () => {
 
               {answerMutation.isLoading && <LinearProgress sx={{ mb: 2 }} />}
 
-              {answerMutation.data ? (
+              {!selectedResult && !answerMutation.data && !answerMutation.isLoading && (
+                <Typography variant="body2" color="text.secondary">
+                  Run a search and click on a result on the left to see its context here, 
+                  or click "Generate Answer" to get an AI-generated summary.
+                </Typography>
+              )}
+
+              {(answerMutation.data || selectedResult) && !answerMutation.isLoading && (
                 <>
-                  <Paper sx={{ p: 2, bgcolor: darkMode ? '#333' : '#f5f5f5', mb: 2 }}>
-                    <Typography variant="body1">
-                      {answerMutation.data.answer}
-                    </Typography>
-                  </Paper>
-                  
-                  <Typography variant="subtitle2" gutterBottom>
-                    Sources:
-                  </Typography>
-                  {answerMutation.data.sources?.map((source, index) => (
-                    <Chip
-                      key={index}
-                      label={source.title}
-                      size="small"
-                      sx={{ mr: 1, mb: 1 }}
-                    />
-                  ))}
-                </>
-              ) : (
-                <>
-                  <Paper sx={{ 
-                    p: 2, 
-                    bgcolor: darkMode ? '#333' : '#f5f5f5',
-                    maxHeight: 400,
-                    overflow: 'auto',
-                    fontFamily: 'monospace',
-                    whiteSpace: 'pre-wrap'
-                  }}>
-                    {selectedResult.content || selectedResult.summary || 'No context available'}
-                  </Paper>
-                  
-                  <Box sx={{ mt: 2, display: 'flex', gap: 2 }}>
-                    <Button
-                      variant="contained"
-                      startIcon={<AIIcon />}
-                      onClick={() => handleGenerateAnswer(true)}
-                      disabled={answerMutation.isLoading}
-                      fullWidth
-                    >
-                      Generate with OpenAI
-                    </Button>
-                  </Box>
+                  {answerMutation.data ? (
+                    <>
+                      <Paper sx={{ p: 2, bgcolor: darkMode ? '#333' : '#f5f5f5', mb: 2 }}>
+                        <Typography variant="body1">
+                          {answerMutation.data.answer}
+                        </Typography>
+                      </Paper>
+                      
+                      <Typography variant="subtitle2" gutterBottom>
+                        Sources:
+                      </Typography>
+                      {answerMutation.data.sources?.map((source, index) => (
+                        <Chip
+                          key={index}
+                          label={source.title}
+                          size="small"
+                          sx={{ mr: 1, mb: 1 }}
+                        />
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <Paper sx={{ 
+                        p: 2, 
+                        bgcolor: darkMode ? '#333' : '#f5f5f5',
+                        maxHeight: 400,
+                        overflow: 'auto',
+                        fontFamily: 'monospace',
+                        whiteSpace: 'pre-wrap'
+                      }}>
+                        {selectedResult.content || selectedResult.summary || 'No context available'}
+                      </Paper>
+                      
+                      <Box sx={{ mt: 2, display: 'flex', gap: 2 }}>
+                        <Button
+                          variant="contained"
+                          startIcon={<AIIcon />}
+                          onClick={() => handleGenerateAnswer(true)}
+                          disabled={answerMutation.isLoading}
+                          fullWidth
+                        >
+                          Generate with OpenAI
+                        </Button>
+                      </Box>
+                    </>
+                  )}
                 </>
               )}
             </Paper>

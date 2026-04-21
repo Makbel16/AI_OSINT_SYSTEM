@@ -3,15 +3,16 @@ import {
   Card,
   CardContent,
   CardMedia,
-  Typography,
   CardActions,
+  CardHeader,
+  CardActionArea,
+  Typography,
   Button,
   Chip,
   Box,
   IconButton,
   Collapse,
   Avatar,
-  CardHeader,
   Tooltip
 } from '@mui/material';
 import {
@@ -82,73 +83,125 @@ const NewsCard = ({ article, onViewDetails, onAnalyze }) => {
     ? formatDistanceToNow(new Date(published_at), { addSuffix: true })
     : 'Unknown date';
 
+  const formatConfidencePercent = (value) => {
+    if (typeof value === 'number' && !Number.isNaN(value)) {
+      return `${(value * 100).toFixed(1)}%`;
+    }
+    return 'N/A';
+  };
+
   return (
-    <Card sx={{ 
-      height: '100%', 
-      display: 'flex', 
-      flexDirection: 'column',
-      bgcolor: darkMode ? '#1e1e1e' : '#fff',
-      transition: 'transform 0.2s, box-shadow 0.2s',
-      '&:hover': {
-        transform: 'translateY(-4px)',
-        boxShadow: darkMode 
-          ? '0 8px 16px rgba(0,0,0,0.4)' 
-          : '0 8px 16px rgba(0,0,0,0.1)',
-      }
-    }}>
-      <CardHeader
-        avatar={
-          <Avatar sx={{ bgcolor: 'primary.main' }}>
-            {source?.charAt(0).toUpperCase()}
-          </Avatar>
-        }
-        action={
-          <Tooltip title="Analyze Sentiment">
-            <IconButton onClick={() => onAnalyze(id)} size="small">
-              <AnalyticsIcon />
-            </IconButton>
-          </Tooltip>
-        }
-        title={source}
-        subheader={timeAgo}
-        titleTypographyProps={{ variant: 'subtitle2' }}
-        subheaderTypographyProps={{ variant: 'caption' }}
-      />
-      
-      {image_url && (
-        <CardMedia
-          component="img"
-          height="140"
-          image={image_url}
-          alt={title}
-          sx={{ objectFit: 'cover' }}
+    <Card
+      sx={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: darkMode ? '#1e1e1e' : '#fff',
+        borderRadius: 2,
+        overflow: 'hidden',
+        boxShadow: darkMode
+          ? '0 4px 12px rgba(0,0,0,0.4)'
+          : '0 4px 12px rgba(0,0,0,0.08)',
+        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+        '&:hover': {
+          transform: 'translateY(-4px)',
+          boxShadow: darkMode
+            ? '0 10px 20px rgba(0,0,0,0.6)'
+            : '0 10px 20px rgba(0,0,0,0.15)',
+        },
+      }}
+    >
+      <CardActionArea
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        sx={{ flexGrow: 1, alignItems: 'stretch' }}
+      >
+        <CardHeader
+          avatar={
+            <Avatar sx={{ bgcolor: 'primary.main' }}>
+              {source?.charAt(0).toUpperCase()}
+            </Avatar>
+          }
+          action={
+            <Tooltip title="Analyze Sentiment">
+              <IconButton
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onAnalyze(id);
+                }}
+                size="small"
+              >
+                <AnalyticsIcon />
+              </IconButton>
+            </Tooltip>
+          }
+          title={source}
+          subheader={timeAgo}
+          titleTypographyProps={{ variant: 'subtitle2' }}
+          subheaderTypographyProps={{ variant: 'caption' }}
+          sx={{ pb: 0.5 }}
         />
-      )}
-      
-      <CardContent sx={{ flexGrow: 1 }}>
-        <Typography gutterBottom variant="h6" component="h2" sx={{ fontSize: '1rem', fontWeight: 'bold' }}>
-          {title}
-        </Typography>
-        
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {summary || (content?.substring(0, 150) + '...')}
-        </Typography>
-        
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-          {category && (
-            <Chip label={category} size="small" variant="outlined" />
-          )}
-          {author && (
-            <Chip label={author} size="small" variant="outlined" />
-          )}
-        </Box>
-        
-        {sentiment && (
-          <Box sx={{ mt: 2 }}>
-            <SentimentBadge sentiment={sentiment} />
-          </Box>
+
+        {image_url && (
+          <CardMedia
+            component="img"
+            height="120"
+            image={image_url}
+            alt={title}
+            sx={{ objectFit: 'cover' }}
+          />
         )}
-      </CardContent>
+
+        <CardContent sx={{ flexGrow: 1, pt: 1.5 }}>
+          <Typography
+            gutterBottom
+            variant="h6"
+            component="h2"
+            sx={{
+              fontSize: '0.98rem',
+              fontWeight: 600,
+              mb: 1,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {title}
+          </Typography>
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{
+              mb: 1.5,
+              display: '-webkit-box',
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {summary || (content?.substring(0, 220) + '...')}
+          </Typography>
+
+          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 0.5 }}>
+            {category && (
+              <Chip label={category} size="small" variant="outlined" />
+            )}
+            {author && (
+              <Chip label={author} size="small" variant="outlined" />
+            )}
+          </Box>
+
+          {sentiment && (
+            <Box sx={{ mt: 1 }}>
+              <SentimentBadge sentiment={sentiment} />
+            </Box>
+          )}
+        </CardContent>
+      </CardActionArea>
       
       <CardActions disableSpacing>
         <IconButton onClick={handleFavorite} color={favorited ? 'error' : 'default'}>
@@ -159,8 +212,8 @@ const NewsCard = ({ article, onViewDetails, onAnalyze }) => {
           <ShareIcon />
         </IconButton>
         
-        <Button 
-          size="small" 
+        <Button
+          size="small"
           endIcon={<OpenInNewIcon />}
           href={url}
           target="_blank"
@@ -192,7 +245,7 @@ const NewsCard = ({ article, onViewDetails, onAnalyze }) => {
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Polarity: {sentiment.polarity?.toFixed(3)} | 
-                Confidence: {(sentiment.confidence * 100).toFixed(1)}%
+                Confidence: {formatConfidencePercent(sentiment.confidence)}
               </Typography>
             </Box>
           )}

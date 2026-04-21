@@ -52,7 +52,6 @@ body {
 .content {
   flex: 1;
   padding: 24px;
-  margin-left: 250px; /* Width of sidebar */
   margin-top: 64px; /* Height of navbar */
   transition: margin-left 0.3s ease;
 }
@@ -93,4 +92,22 @@ body {
 
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #888;
+}
+
+/* Night mode design tokens (override any previous defaults) */
+:root {
+  --primary-color: #1976d2;
+  --secondary-color: #dc004e;
+  --success-color: #4caf50;
+  --warning-color: #ff9800;
+  --error-color: #f44336;
+  --background-light: #f5f5f5;
+  /* Slightly lighter dark background so night mode is easier to read */
+  --background-dark: #111827;
+  --text-light: #333333;
+  --text-dark: #ffffff;
+  --card-light: #ffffff;
+  --card-dark: #1f2933;
+  --border-light: #e0e0e0;
+  --border-dark: #333333;
 }

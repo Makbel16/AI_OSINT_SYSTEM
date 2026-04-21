@@ -79,3 +79,51 @@
   color: #f44336;
   border: 1px solid #f44336;
 }
+
+
+
+
+
+/* Fix for horizontal scrolling */
+.content {
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Ensure all nested elements respect width constraints */
+.content * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Fix for grid containers */
+.MuiGrid-container {
+  margin-left: 0 !important;
+  width: calc(100% + 0px) !important;
+}
+
+/* Fix for paper components */
+.MuiPaper-root {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Responsive padding for different screen sizes */
+@media (max-width: 600px) {
+  .content {
+    padding: 12px !important;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 960px) {
+  .content {
+    padding: 16px !important;
+  }
+}
+
+@media (min-width: 960px) {
+  .content {
+    padding: 24px !important;
+  }
+}

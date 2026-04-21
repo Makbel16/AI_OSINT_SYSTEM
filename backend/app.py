@@ -6,7 +6,7 @@ import uvicorn
 from typing import Dict, Any
 from datetime import datetime
 
-from backend.api import news_routes, sentiment_routes, search_routes
+from backend.api import news_routes, sentiment_routes, search_routes, notifications_routes
 from database.db_manager import DatabaseManager
 from config.settings import Config
 from utils.helpers import setup_logging
@@ -68,6 +68,7 @@ app.add_middleware(
 app.include_router(news_routes.router, prefix="/api/news", tags=["News"])
 app.include_router(sentiment_routes.router, prefix="/api/sentiment", tags=["Sentiment"])
 app.include_router(search_routes.router, prefix="/api/search", tags=["Search"])
+app.include_router(notifications_routes.router, prefix="/api/notifications", tags=["Notifications"])
 
 # Root endpoint
 @app.get("/")
@@ -80,7 +81,8 @@ async def root():
         "endpoints": {
             "news": "/api/news",
             "sentiment": "/api/sentiment",
-            "search": "/api/search"
+            "search": "/api/search",
+            "notifications": "/api/notifications"
         }
     }
 

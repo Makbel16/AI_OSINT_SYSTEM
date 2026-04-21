@@ -13,9 +13,10 @@ from backend.schemas.response_models import (
     ArticleResponse,
     ArticleListResponse,
     CollectionResponse,
-    ErrorResponse
+    ErrorResponse,
 )
 from utils.helpers import setup_logging
+from textblob import TextBlob
 
 router = APIRouter()
 logger = setup_logging('api.news')
@@ -101,35 +102,95 @@ async def collect_news(
     """Trigger news collection for a topic"""
     db = get_db(request)
     
+    # Normalize topic
+    original_topic = topic or ""
+    normalized_topic = " ".join(original_topic.strip().split())
+    corrected_topic: Optional[str] = None
+
+    # Try to correct obvious spelling mistakes using TextBlob
+    try:
+        if normalized_topic:
+            blob = TextBlob(normalized_topic)
+            suggested = str(blob.correct())
+            if suggested and suggested.lower() != normalized_topic.lower():
+                corrected_topic = suggested
+    except Exception as e:
+        logger.warning(f"Topic autocorrect failed for '{normalized_topic}': {e}")
+
+    # Log the received parameters
+    logger.info(
+        f"Collection request received - Topic: '{original_topic}', "
+        f"Normalized: '{normalized_topic}', Corrected: '{corrected_topic}', "
+        f"Days back: {days_back}, Limit: {limit}"
+    )
+    
     try:
         # Initialize collector
         collector = CollectorOrchestrator()
+
+        all_articles = []
+
+        # Always collect with the normalized topic
+        logger.info(f"Starting collection for topic: '{normalized_topic}'")
+        all_articles.extend(
+            collector.collect_all(
+                topic=normalized_topic,
+                days_back=days_back,
+                limit_per_source=limit // 2,  # Distribute limit across sources
+            )
+        )
+
+        # If we have a different corrected topic, also collect for that
+        if corrected_topic and corrected_topic.lower() != normalized_topic.lower():
+            logger.info(f"Starting additional collection for corrected topic: '{corrected_topic}'")
+            all_articles.extend(
+                collector.collect_all(
+                    topic=corrected_topic,
+                    days_back=days_back,
+                    limit_per_source=limit // 2,
+                )
+            )
         
-        # Collect articles
-        articles = collector.collect_all(
-            topic=topic,
-            days_back=days_back,
-            limit_per_source=limit // 2  # Distribute limit across sources
+        logger.info(
+            f"Collector returned {len(all_articles)} raw articles for topics: "
+            f"'{normalized_topic}' and '{corrected_topic or normalized_topic}'"
         )
         
         # Save to database
         saved_count = 0
-        for article in articles:
+        skipped_count = 0
+        for article in all_articles:
+            # Check if article already exists before saving
+            article_id = db.generate_article_id(article['url'])
+            with db.session_scope() as session:
+                from database.models import NewsArticle
+                existing = session.query(NewsArticle).filter_by(id=article_id).first()
+                if existing:
+                    skipped_count += 1
+                    continue
+            
             db_article = db.save_article(article)
             if db_article:
                 saved_count += 1
         
-        logger.info(f"Collected and saved {saved_count} articles for topic: {topic}")
+        logger.info(
+            f"Collection complete - Topic: '{original_topic}', "
+            f"Normalized: '{normalized_topic}', Corrected: '{corrected_topic}', "
+            f"Collected: {len(all_articles)}, Saved: {saved_count}, "
+            f"Skipped (duplicates): {skipped_count}"
+        )
         
         return CollectionResponse(
-            topic=topic,
-            articles_collected=len(articles),
+            topic=original_topic,
+            normalized_topic=normalized_topic or None,
+            corrected_topic=corrected_topic,
+            articles_collected=len(all_articles),
             articles_saved=saved_count,
-            days_back=days_back
+            days_back=days_back,
         )
         
     except Exception as e:
-        logger.error(f"Collection failed: {e}")
+        logger.error(f"Collection failed for topic '{topic}': {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Collection failed: {str(e)}")
 
 @router.get("/sources/list")

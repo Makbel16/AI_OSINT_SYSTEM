@@ -35,11 +35,13 @@ const Dashboard = () => {
   const [sentimentTrend, setSentimentTrend] = useState([]);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasAutoRefetched, setHasAutoRefetched] = useState(false);
 
   // Fetch dashboard data
   const { data: newsData, isLoading: newsLoading, refetch: refetchNews } = useQuery(
     'dashboardNews',
-    () => newsAPI.getArticles({ limit: 6 }).then(res => res.data),
+    // Load more recent articles so more are visible on the dashboard
+    () => newsAPI.getArticles({ limit: 24 }).then(res => res.data),
     {
       onSuccess: (data) => setRecentArticles(data.articles || []),
       onError: (err) => setError('Failed to load news articles')
@@ -69,6 +71,28 @@ const Dashboard = () => {
     await Promise.all([refetchNews(), refetchStats(), refetchTrend()]);
     setRefreshing(false);
   };
+
+  // If the dashboard mounts and data came back empty, trigger one automatic refresh.
+  useEffect(() => {
+    if (
+      !newsLoading &&
+      !statsLoading &&
+      !trendLoading &&
+      !hasAutoRefetched &&
+      ((recentArticles.length === 0) || !stats || (sentimentTrend.length === 0))
+    ) {
+      setHasAutoRefetched(true);
+      handleRefresh();
+    }
+  }, [
+    newsLoading,
+    statsLoading,
+    trendLoading,
+    hasAutoRefetched,
+    recentArticles.length,
+    stats,
+    sentimentTrend.length,
+  ]);
 
   const handleViewDetails = (articleId) => {
     // Navigate to article details

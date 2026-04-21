@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useQuery } from 'react-query';
+import { notificationsAPI } from '../../api/endpoints';
 import {
   AppBar,
   Toolbar,
@@ -70,10 +72,23 @@ const Navbar = ({ toggleSidebar }) => {
   
   const [anchorEl, setAnchorEl] = useState(null);
   const [mobileMoreAnchorEl, setMobileMoreAnchorEl] = useState(null);
+  const [notificationsAnchorEl, setNotificationsAnchorEl] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const isMenuOpen = Boolean(anchorEl);
   const isMobileMenuOpen = Boolean(mobileMoreAnchorEl);
+  const isNotificationsOpen = Boolean(notificationsAnchorEl);
+
+  // Load real notifications from backend
+  const { data: notificationsData } = useQuery(
+    'recentNotifications',
+    () => notificationsAPI.getRecent(10).then((res) => res.data),
+    {
+      staleTime: 60 * 1000, // 1 minute
+    }
+  );
+
+  const notifications = notificationsData?.notifications || [];
 
   const handleProfileMenuOpen = (event) => {
     setAnchorEl(event.currentTarget);
@@ -88,10 +103,23 @@ const Navbar = ({ toggleSidebar }) => {
     handleMobileMenuClose();
   };
 
+  const handleNotificationsOpen = (event) => {
+    setNotificationsAnchorEl(event.currentTarget);
+  };
+
+  const handleNotificationsClose = () => {
+    setNotificationsAnchorEl(null);
+  };
+
   const handleLogout = () => {
     handleMenuClose();
     logout();
-    navigate('/login');
+    navigate('/dashboard');
+  };
+  
+  const handleProfile = () => {
+    handleMenuClose();
+    navigate('/settings');
   };
 
   const handleSearch = (e) => {
@@ -118,8 +146,8 @@ const Navbar = ({ toggleSidebar }) => {
       open={isMenuOpen}
       onClose={handleMenuClose}
     >
-      <MenuItem onClick={handleMenuClose}>Profile</MenuItem>
-      <MenuItem onClick={handleMenuClose}>My account</MenuItem>
+      <MenuItem onClick={handleProfile}>Profile</MenuItem>
+      <MenuItem onClick={handleProfile}>My account</MenuItem>
       <MenuItem onClick={handleLogout}>Logout</MenuItem>
     </Menu>
   );
@@ -141,9 +169,9 @@ const Navbar = ({ toggleSidebar }) => {
       open={isMobileMenuOpen}
       onClose={handleMobileMenuClose}
     >
-      <MenuItem>
+      <MenuItem onClick={handleNotificationsOpen}>
         <IconButton size="large" color="inherit">
-          <Badge badgeContent={4} color="error">
+          <Badge badgeContent={notifications.length} color="error">
             <NotificationsIcon />
           </Badge>
         </IconButton>
@@ -167,6 +195,49 @@ const Navbar = ({ toggleSidebar }) => {
         </IconButton>
         <p>Profile</p>
       </MenuItem>
+    </Menu>
+  );
+
+  const notificationsMenuId = 'primary-notifications-menu';
+  const renderNotificationsMenu = (
+    <Menu
+      id={notificationsMenuId}
+      anchorEl={notificationsAnchorEl}
+      open={isNotificationsOpen}
+      onClose={handleNotificationsClose}
+      anchorOrigin={{
+        vertical: 'bottom',
+        horizontal: 'right',
+      }}
+      transformOrigin={{
+        vertical: 'top',
+        horizontal: 'right',
+      }}
+      PaperProps={{
+        sx: {
+          width: 320,
+          maxHeight: 400,
+        },
+      }}
+    >
+      {notifications.length === 0 ? (
+        <MenuItem disabled>No notifications</MenuItem>
+      ) : (
+        notifications.map((n) => (
+          <MenuItem
+            key={n.id}
+            onClick={handleNotificationsClose}
+            sx={{ whiteSpace: 'normal', alignItems: 'flex-start' }}
+          >
+            <Box>
+              <Typography variant="subtitle2">{n.title}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {n.description}
+              </Typography>
+            </Box>
+          </MenuItem>
+        ))
+      )}
     </Menu>
   );
 
@@ -215,8 +286,8 @@ const Navbar = ({ toggleSidebar }) => {
           <Box sx={{ flexGrow: 1 }} />
 
           <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
-            <IconButton size="large" color="inherit">
-              <Badge badgeContent={4} color="error">
+            <IconButton size="large" color="inherit" onClick={handleNotificationsOpen}>
+              <Badge badgeContent={notifications.length} color="error">
                 <NotificationsIcon />
               </Badge>
             </IconButton>
@@ -245,6 +316,7 @@ const Navbar = ({ toggleSidebar }) => {
       </AppBar>
       {renderMobileMenu}
       {renderMenu}
+      {renderNotificationsMenu}
     </>
   );
 };

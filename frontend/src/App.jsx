@@ -46,7 +46,12 @@ function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/news" element={<NewsFeed />} />
             <Route path="/sentiment" element={<SentimentAnalysis />} />
+            <Route path="/sentiment/articles" element={<SentimentAnalysis />} />
+            <Route path="/sentiment/sources" element={<SentimentAnalysis />} />
+            {/* RAG Search routes */}
             <Route path="/search" element={<RAGSearch />} />
+            <Route path="/search/similar" element={<RAGSearch />} />
+            <Route path="/search/generate" element={<RAGSearch />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>

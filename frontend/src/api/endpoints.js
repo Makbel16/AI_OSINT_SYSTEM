@@ -5,7 +5,9 @@ export const newsAPI = {
   getArticles: (params) => apiClient.get('/api/news/', { params }),
   getArticle: (id) => apiClient.get(`/api/news/${id}`),
   collectNews: (topic, daysBack, limit) => 
-    apiClient.post(`/api/news/collect?topic=${topic}&days_back=${daysBack}&limit=${limit}`),
+    apiClient.post(`/api/news/collect?topic=${encodeURIComponent(topic)}&days_back=${daysBack}&limit=${limit}`, {}, {
+      timeout: 120000 // 2 minutes timeout for collection
+    }),
   getSources: () => apiClient.get('/api/news/sources/list'),
   getStats: (days = 7) => apiClient.get(`/api/news/stats/overview?days=${days}`),
 };
@@ -43,6 +45,11 @@ export const searchAPI = {
   refreshIndex: (limit = 1000) => 
     apiClient.post(`/api/search/index/refresh?limit=${limit}`),
   getStats: () => apiClient.get('/api/search/stats'),
+};
+
+// Notifications endpoints
+export const notificationsAPI = {
+  getRecent: (limit = 10) => apiClient.get(`/api/notifications/recent?limit=${limit}`),
 };
 
 // Health check

@@ -9,6 +9,12 @@ import {
 const SentimentBadge = ({ sentiment }) => {
   const getSentimentConfig = () => {
     const sentimentClass = sentiment?.class || sentiment?.sentiment_class || 'neutral';
+    const polarity = sentiment?.polarity ?? 0;
+    const confidence = sentiment?.confidence ?? 0;
+    
+    // Format values for display
+    const polarityFormatted = polarity ? polarity.toFixed(3) : 'N/A';
+    const confidenceFormatted = confidence ? `${(confidence * 100).toFixed(1)}%` : 'N/A';
     
     switch(sentimentClass.toLowerCase()) {
       case 'positive':
@@ -16,21 +22,21 @@ const SentimentBadge = ({ sentiment }) => {
           icon: <PositiveIcon />,
           color: 'success',
           label: 'Positive',
-          tooltip: `Polarity: ${sentiment.polarity?.toFixed(3) || 'N/A'}`
+          tooltip: `Polarity: ${polarityFormatted} | Confidence: ${confidenceFormatted}`
         };
       case 'negative':
         return {
           icon: <NegativeIcon />,
           color: 'error',
           label: 'Negative',
-          tooltip: `Polarity: ${sentiment.polarity?.toFixed(3) || 'N/A'}`
+          tooltip: `Polarity: ${polarityFormatted} | Confidence: ${confidenceFormatted}`
         };
       default:
         return {
           icon: <NeutralIcon />,
           color: 'warning',
           label: 'Neutral',
-          tooltip: `Polarity: ${sentiment.polarity?.toFixed(3) || 'N/A'}`
+          tooltip: `Polarity: ${polarityFormatted} | Confidence: ${confidenceFormatted}`
         };
     }
   };

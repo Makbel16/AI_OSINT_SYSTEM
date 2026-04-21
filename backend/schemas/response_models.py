@@ -84,6 +84,8 @@ class SimilarArticlesResponse(BaseModel):
 # Collection schemas
 class CollectionResponse(BaseModel):
     topic: str
+    normalized_topic: Optional[str] = None
+    corrected_topic: Optional[str] = None
     articles_collected: int
     articles_saved: int
     days_back: int

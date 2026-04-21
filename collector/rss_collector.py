@@ -35,6 +35,39 @@ class RSSCollector(BaseCollector):
                       **kwargs) -> List[Dict[str, Any]]:
         """Fetch articles from RSS feeds"""
         
+        def topic_matches(entry_title: str, entry_summary: str, topic_str: str) -> bool:
+            """
+            RSS topic matching.
+            Old behavior required the *entire* topic string to appear in title/summary,
+            which is too strict for multi-word topics (e.g. "global politics").
+            New behavior:
+            - if topic is a single word: substring match
+            - if topic has multiple words: match if ANY meaningful keyword appears
+              (keywords are words length >= 3)
+            """
+            if not topic_str:
+                return True
+            t = topic_str.strip().lower()
+            title_lower = (entry_title or "").lower()
+            summary_lower = (entry_summary or "").lower()
+
+            if not t:
+                return True
+
+            # Single-token topic: keep strict-ish substring match
+            if " " not in t:
+                return (t in title_lower) or (t in summary_lower)
+
+            # Multi-word topic: require at least 1 keyword hit (ignore very short words like "of", "in")
+            keywords = [w for w in t.replace("-", " ").split() if len(w) >= 3]
+            if not keywords:
+                return (t in title_lower) or (t in summary_lower)
+
+            for kw in keywords:
+                if (kw in title_lower) or (kw in summary_lower):
+                    return True
+            return False
+
         # Determine which feeds to parse
         feed_sources = sources if sources else self.feeds.keys()
         all_articles = []
@@ -59,11 +92,7 @@ class RSSCollector(BaseCollector):
                 for entry in feed.entries[:limit]:
                     # Filter by topic if specified
                     if topic:
-                        topic_lower = topic.lower()
-                        title_lower = entry.get('title', '').lower()
-                        summary_lower = entry.get('summary', '').lower()
-                        
-                        if topic_lower not in title_lower and topic_lower not in summary_lower:
+                        if not topic_matches(entry.get('title', ''), entry.get('summary', ''), topic):
                             continue
                     
                     # Extract content
